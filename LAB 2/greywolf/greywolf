@@ -1,1 +1,153 @@
 
+import numpy as np
+
+print("================================================")
+print("Application: Cryptanalysis using GWO")
+print("================================================")
+
+# STEP 1: Encrypted message
+ciphertext = "QEB NRFZH YOLTK CLU GRJMP LSBO QEB IXWV ALD"
+
+# Common English words
+common_words = {
+    "THE", "QUICK", "BROWN", "FOX", "JUMPS",
+    "OVER", "LAZY", "DOG", "HELLO", "WORLD",
+    "THIS", "IS", "A", "SECRET", "MESSAGE"
+}
+
+# STEP 2: Decrypt Caesar Cipher
+def decrypt(text, key):
+    result = ""
+
+    for ch in text:
+        if ch.isalpha():
+            result += chr(
+                (ord(ch) - 65 - key) % 26 + 65
+            )
+        else:
+            result += ch
+
+    return result
+
+
+# STEP 3: Fitness Function
+def fitness(position):
+    key = int(round(position))
+    key = max(0, min(25, key))
+
+    plaintext = decrypt(ciphertext, key)
+
+    words = plaintext.split()
+
+    score = sum(
+        1 for word in words if word in common_words
+    )
+
+    return score
+
+
+# GWO minimizes objective function
+def objective(position):
+    return -fitness(position)
+
+
+# STEP 4: Initialize parameters
+NUM_WOLVES = 26
+MAX_ITER = 30
+
+LOWER_BOUND = 0
+UPPER_BOUND = 25
+
+np.random.seed(42)
+
+# Initialize wolves with diverse positions
+wolves = np.arange(NUM_WOLVES, dtype=float)
+
+np.random.shuffle(wolves)
+
+# STEP 5: Evaluate initial wolves
+scores = np.array([objective(w) for w in wolves])
+
+# Identify Alpha, Beta and Delta
+def update_leaders():
+    order = np.argsort(
+        [objective(w) for w in wolves]
+    )
+
+    alpha = wolves[order[0]].copy()
+    beta = wolves[order[1]].copy()
+    delta = wolves[order[2]].copy()
+
+    return alpha, beta, delta
+
+
+alpha, beta, delta = update_leaders()
+
+print("\nInitial Wolf Evaluation")
+print("Alpha Key:", int(round(alpha)))
+print("Beta Key:", int(round(beta)))
+print("Delta Key:", int(round(delta)))
+
+
+# STEP 6: Grey Wolf Optimization
+for t in range(MAX_ITER):
+
+    a = 2 - (2 * t / MAX_ITER)
+
+    for i in range(NUM_WOLVES):
+
+        # Alpha position update
+        r1, r2 = np.random.rand(), np.random.rand()
+
+        A1 = 2 * a * r1 - a
+        C1 = 2 * r2
+
+        D_alpha = abs(C1 * alpha - wolves[i])
+        X1 = alpha - A1 * D_alpha
+
+        # Beta position update
+        r1, r2 = np.random.rand(), np.random.rand()
+
+        A2 = 2 * a * r1 - a
+        C2 = 2 * r2
+
+        D_beta = abs(C2 * beta - wolves[i])
+        X2 = beta - A2 * D_beta
+
+        # Delta position update
+        r1, r2 = np.random.rand(), np.random.rand()
+
+        A3 = 2 * a * r1 - a
+        C3 = 2 * r2
+
+        D_delta = abs(C3 * delta - wolves[i])
+        X3 = delta - A3 * D_delta
+
+        # Update wolf position
+        wolves[i] = (X1 + X2 + X3) / 3
+
+        # Apply boundary constraints
+        wolves[i] = np.clip(
+            wolves[i], LOWER_BOUND, UPPER_BOUND
+        )
+
+    # Update leaders
+    alpha, beta, delta = update_leaders()
+
+    print(
+        f"Iteration {t+1}: Best Key = "
+        f"{int(round(alpha))}, "
+        f"Fitness = {fitness(alpha)}"
+    )
+
+
+# STEP 7: Final output
+best_key = int(round(alpha))
+plaintext = decrypt(ciphertext, best_key)
+
+print("\n========== FINAL RESULT ==========")
+print("Encrypted Message:", ciphertext)
+print("Optimized Key:", best_key)
+print("Decrypted Message:", plaintext)
+print("Fitness Value:", fitness(alpha))
+print("==================================")
